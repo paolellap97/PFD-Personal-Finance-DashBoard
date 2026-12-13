@@ -157,7 +157,7 @@ tr.tot td{font-weight:600;border-top:1px solid var(--ink)}
 </div>
 </div>
 <div id="pvm" role="status" hidden></div>
-<div id="setup" role="dialog" aria-modal="true" aria-labelledby="su-t" hidden><div class="pinc"><h2 id="su-t">Collega Google</h2><p class="note">Incolla l’ID cliente creato su Google Cloud e il link del tuo foglio Google.</p><label for="su-c">ID cliente OAuth</label><input type="text" id="su-c" autocomplete="off" placeholder="1234-abc.apps.googleusercontent.com"><label for="su-s">Link o ID del foglio</label><input type="text" id="su-s" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><p class="note" id="su-m"></p><button class="btn" id="su-ok" type="button">Salva e continua</button><button class="btn ghost" id="su-x" type="button" hidden>Annulla</button></div></div>
+<div id="setup" role="dialog" aria-modal="true" aria-labelledby="su-t" hidden><div class="pinc"><h2 id="su-t">Collega Google</h2><p class="note">Incolla l’ID cliente creato su Google Cloud e il link del tuo foglio Google.</p><label for="su-c">ID cliente OAuth</label><input type="text" id="su-c" autocomplete="off" placeholder="1234-abc.apps.googleusercontent.com"><label for="su-s">Link o ID del foglio</label><input type="text" id="su-s" autocomplete="off" placeholder="https://docs.google.com/spreadsheets/d/…"><label for="su-k">Segreto client (facoltativo, per restare collegato)</label><input type="password" id="su-k" autocomplete="off" placeholder="GOCSPX-…"><p class="note" id="su-m"></p><button class="btn" id="su-ok" type="button">Salva e continua</button><button class="btn ghost" id="su-out" type="button" hidden>Esci da Google</button><button class="btn ghost" id="su-x" type="button" hidden>Annulla</button></div></div>
 <div id="pin" role="dialog" aria-modal="true" aria-labelledby="pin-t" hidden><div class="pinc"><h2 id="pin-t"></h2><p class="note" id="pin-m"></p><input type="password" id="pin-a" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="PIN"><input type="password" id="pin-b" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="Ripeti il PIN" hidden style="margin-top:8px"><div class="row2"><button class="btn ghost" id="pin-x" type="button">Annulla</button><button class="btn" id="pin-ok" type="button">Conferma</button></div></div></div>
 <script src="chart.umd.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
@@ -333,7 +333,7 @@ function parsePac(v){
 }
 function fail(e){
   const n=e&&e.name,s=e&&e.status;
-  if(n=='auth')return'Serve l’accesso a Google: premi Accedi con Google e consenti l’accesso al foglio.';
+  if(n=='auth')return(e.code=='invalid_client'||e.code=='unauthorized_client')?'Google non riconosce l’ID client o il segreto: controllali in Impostazioni.':'Serve l’accesso a Google: premi Accedi con Google e consenti l’accesso al foglio.';
   if(n=='nogis')return'Non riesco a caricare l’accesso di Google. Controlla la connessione e riprova.';
   if(n=='TypeError')return'Sei offline o Google non è raggiungibile. Riprova tra poco.';
   if(n=='http'){
@@ -346,13 +346,37 @@ function fail(e){
 }
 const isAmb=e=>e&&(e.name=='TypeError'||(e.name=='http'&&e.status>=500));
 const ls=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};
-let CID=ls('memo_cid'),SID=ls('memo_sid'),tok=null,tokExp=0,tc=null,tcCid='';
+let CID=ls('memo_cid'),SID=ls('memo_sid'),CSEC=ls('memo_csec'),RT=ls('memo_rt'),tok=null,tokExp=0,tc=null,tcCid='',noRT=false;
+const TOKEP='https://oauth2.googleapis.com/token',SCOPE='https://www.googleapis.com/auth/spreadsheets';
+const gis=()=>window.google&&google.accounts&&google.accounts.oauth2;
+function setTok(j){tok=j.access_token;tokExp=Date.now()+(+j.expires_in||3600)*1000;try{localStorage.setItem('memo_tok',JSON.stringify({t:tok,e:tokExp}))}catch(e){}}
+async function tokenPost(p){
+  const r=await fetch(TOKEP,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(p)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.error)throw{name:'auth',message:j.error_description||j.error||('HTTP '+r.status),code:j.error};
+  return j;
+}
+async function refreshTok(){
+  const j=await tokenPost({grant_type:'refresh_token',refresh_token:RT,client_id:CID,client_secret:CSEC});
+  setTok(j);return tok;
+}
 function getToken(){
+  if(tok&&Date.now()<tokExp-60000)return Promise.resolve(tok);
+  if(RT&&CSEC)return refreshTok().catch(e=>{if(e&&e.code=='invalid_grant'){RT='';try{localStorage.removeItem('memo_rt')}catch(_){}}throw e});
   return new Promise((res,rej)=>{
-    if(tok&&Date.now()<tokExp-60000)return res(tok);
-    if(!(window.google&&google.accounts&&google.accounts.oauth2))return rej({name:'nogis'});
-    if(!tc||tcCid!==CID){tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/spreadsheets',callback:()=>{}});tcCid=CID}
-    tc.callback=r=>{if(r.error)return rej({name:'auth',message:r.error});tok=r.access_token;tokExp=Date.now()+(+r.expires_in||3600)*1000;try{sessionStorage.setItem('memo_tok',JSON.stringify({t:tok,e:tokExp}))}catch(e){}res(tok)};
+    if(!gis())return rej({name:'nogis'});
+    if(CSEC){
+      const cc=google.accounts.oauth2.initCodeClient({client_id:CID,scope:SCOPE,ux_mode:'popup',
+        callback:async r=>{
+          if(r.error)return rej({name:'auth',message:r.error});
+          try{const j=await tokenPost({grant_type:'authorization_code',code:r.code,client_id:CID,client_secret:CSEC,redirect_uri:'postmessage'});
+            setTok(j);if(j.refresh_token){RT=j.refresh_token;try{localStorage.setItem('memo_rt',RT)}catch(e){}}else noRT=true;res(tok)}
+          catch(e){rej(e)}},
+        error_callback:e=>rej({name:'auth',message:(e&&e.type)||'popup'})});
+      cc.requestCode();return;
+    }
+    if(!tc||tcCid!==CID){tc=google.accounts.oauth2.initTokenClient({client_id:CID,scope:SCOPE,callback:()=>{}});tcCid=CID}
+    tc.callback=r=>{if(r.error)return rej({name:'auth',message:r.error});setTok(r);res(tok)};
     tc.error_callback=e=>rej({name:'auth',message:(e&&e.type)||'popup'});
     tc.requestAccessToken({prompt:''});
   });
@@ -380,6 +404,7 @@ async function load(){
       if(!pac.plan.head.length&&!pac.hold.head.length)pac.msg='Nel foglio PAC non trovo le tabelle del piano (intestazione ETF) e degli acquisti (intestazione NOME PAC).'}
     catch(e){pac={plan:null,hold:null,msg:'Non riesco a leggere il foglio PAC. '+fail(e)}}
     banner(rows_.length?'':'Il foglio Spese non contiene movimenti leggibili.',!rows_.length);
+    if(noRT){noRT=false;banner('Accesso riuscito, ma Google non ha rilasciato l’accesso permanente. Revoca l’app da myaccount.google.com/permissions e accedi di nuovo.',false)}
     fillLists();render();
     $('#upd').textContent='Aggiornato alle '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
   }catch(e){banner(fail(e),true,e&&e.name=='auth'?'Accedi con Google':'Riprova')}
@@ -435,21 +460,24 @@ $('#f').onsubmit=async e=>{
     if(saved)ok();else say(fail(err)+(amb?' Controlla il foglio prima di riprovare.':''));
   }finally{busy=false;$('#add').disabled=false}
 };
-function showSetup(){$('#su-c').value=CID;$('#su-s').value=SID;$('#su-m').textContent='';$('#su-x').hidden=!(CID&&SID);$('#setup').hidden=false;$('#su-c').focus()}
+function showSetup(){$('#su-c').value=CID;$('#su-s').value=SID;$('#su-k').value=CSEC;$('#su-out').hidden=!(tok||RT);$('#su-m').textContent='';$('#su-x').hidden=!(CID&&SID);$('#setup').hidden=false;$('#su-c').focus()}
 $('#cfg').onclick=showSetup;
 $('#su-x').onclick=()=>{$('#setup').hidden=true};
+$('#su-out').onclick=()=>{tok=null;RT='';try{localStorage.removeItem('memo_rt');localStorage.removeItem('memo_tok')}catch(e){}$('#setup').hidden=true;banner('Sei uscito da Google. Premi Accedi per collegarti di nuovo.',true,'Accedi con Google')};
 $('#su-ok').onclick=()=>{
   const c=$('#su-c').value.trim(),m=/\/d\/([a-zA-Z0-9_-]+)/.exec($('#su-s').value),s=m?m[1]:$('#su-s').value.trim();
   if(!/\.apps\.googleusercontent\.com$/.test(c)||!/^[a-zA-Z0-9_-]{20,}$/.test(s)){$('#su-m').textContent='Controlla i due valori: l’ID cliente finisce con .apps.googleusercontent.com, il foglio è un link o un ID lungo.';return}
-  CID=c;SID=s;shId=null;tok=null;
-  try{localStorage.setItem('memo_cid',c);localStorage.setItem('memo_sid',s);sessionStorage.removeItem('memo_tok')}catch(e){}
+  const k=$('#su-k').value.trim();
+  if(c!==CID||k!==CSEC){RT='';tok=null;try{localStorage.removeItem('memo_rt');localStorage.removeItem('memo_tok')}catch(e){}}
+  CID=c;SID=s;CSEC=k;shId=null;
+  try{localStorage.setItem('memo_cid',c);localStorage.setItem('memo_sid',s);if(k)localStorage.setItem('memo_csec',k);else localStorage.removeItem('memo_csec')}catch(e){}
   $('#setup').hidden=true;init();
 };
 async function init(){
   $('#a-d').value=today;
   if(!CID||!SID){showSetup();return}
-  try{const t=JSON.parse(sessionStorage.getItem('memo_tok')||'null');if(t&&t.e>Date.now()+60000){tok=t.t;tokExp=t.e}}catch(e){}
-  if(tok)load();else banner('Accedi con il tuo account Google per leggere il foglio.',true,'Accedi con Google');
+  try{const t=JSON.parse(localStorage.getItem('memo_tok')||'null');if(t&&t.e>Date.now()+60000){tok=t.t;tokExp=t.e}}catch(e){}
+  if(tok||(RT&&CSEC))load();else banner('Accedi con il tuo account Google per leggere il foglio.',true,'Accedi con Google');
 }
 const EYE='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
 function pvUI(){const b=$('#pv');b.innerHTML=EYE+(priv?'<path d="M3 3l18 18"/>':'')+'</svg>';b.setAttribute('aria-pressed',priv);const t=priv?'Mostra gli importi (serve lo sblocco)':'Nascondi gli importi';b.title=t;b.setAttribute('aria-label',t)}
