@@ -42,11 +42,28 @@ Nei file non ci sono dati personali: l'ID client e il link del foglio li inseris
 
 ## Come si usa
 
-- L'accesso a Google dura circa un'ora. Quando scade, un tocco su "Accedi con Google" lo rinnova.
+- Senza il passaggio "Restare collegati" qui sotto, l'accesso a Google dura circa un'ora e poi serve un tocco su "Accedi con Google".
 - L'interfaccia si apre anche senza rete, ma i dati vengono letti dal foglio, quindi serve la connessione.
 - "Impostazioni" in alto permette di cambiare ID client o foglio.
 - Il tasto a forma di occhio in basso nasconde gli importi subito. Per mostrarli di nuovo prova lo sblocco del telefono (impronta o schermo). Se il telefono non lo permette, chiede un PIN che scegli tu.
 - I nuovi movimenti hanno ID `APP-AAAAMMGG-NNNNNN`, con la data del movimento e un progressivo che non ripete mai un ID già presente.
+
+## Restare collegati (niente accesso a ogni apertura)
+
+Google rilascia di base accessi di un'ora. Per rimanere collegato serve un accesso permanente, che si ottiene con il segreto del client.
+
+1. In Google Cloud apri il client OAuth creato al punto 1 e copia il **Segreto client** (inizia con `GOCSPX-`).
+2. Nell'app apri "Impostazioni", incolla il segreto nel campo apposito e premi "Salva e continua".
+3. Premi **Accedi con Google** un'ultima volta. Da lì in poi l'app rinnova l'accesso da sola a ogni apertura.
+4. Nella schermata consenso di Google Cloud premi **Pubblica app** (stato "In produzione"). Se resta in modalità Test, Google fa scadere l'accesso permanente dopo 7 giorni e dovrai accedere di nuovo.
+5. Se dopo l'accesso compare l'avviso che Google non ha rilasciato l'accesso permanente, vai su <https://myaccount.google.com/permissions>, togli l'accesso a "Memo spese" e accedi di nuovo.
+
+Cosa devi sapere:
+
+- Il segreto e l'accesso permanente restano solo nel browser del tuo telefono. Non vanno mai nel repository GitHub, quindi non incollarli nei file.
+- Chi usa il tuo telefono sbloccato può aprire l'app e leggere il foglio. Il tasto a forma di occhio con PIN aiuta solo contro chi sbircia.
+- Il pulsante "Esci da Google" nelle Impostazioni cancella l'accesso dal telefono. Puoi anche revocarlo da <https://myaccount.google.com/permissions>.
+- Se non vuoi usare il segreto, l'app continua a funzionare come prima, con l'accesso di un'ora.
 
 ## Sicurezza
 
@@ -57,8 +74,9 @@ Nei file non ci sono dati personali: l'ID client e il link del foglio li inseris
 ## Se qualcosa non va
 
 - **Errore "origin_mismatch"**: l'origine inserita al punto 1.5 non coincide con l'indirizzo dell'app. Deve essere solo `https://TUONOME.github.io`.
+- **"Google non riconosce l'ID client o il segreto"**: ricontrolla i due valori in Impostazioni.
 - **Errore 403 o "accesso negato"**: l'API Sheets non è abilitata, il tuo indirizzo non è tra gli utenti di prova, oppure stai accedendo con un account diverso da quello del foglio.
 - **"Accedi con Google" non apre nulla**: consenti i popup per il sito nelle impostazioni di Chrome.
 - **Cambio ai file**: dopo ogni aggiornamento dei file, riapri l'app due volte per ottenere la nuova versione.
 
-Questa versione è stata provata solo con un foglio simulato: lettura, scrittura della riga con il nuovo ID e tabelle PAC funzionano nel test, ma l'accesso reale a Google non è stato verificato.
+Questa versione è stata provata solo con un foglio e un servizio Google simulati: lettura, scrittura della riga con il nuovo ID, tabelle PAC e rinnovo automatico dell'accesso funzionano nel test, ma l'accesso reale a Google non è stato verificato.
