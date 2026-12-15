@@ -70,6 +70,9 @@ Cosa devi sapere:
 - **Modifica di un movimento**: nella lista, tocca la matita. Il movimento torna nel modulo, cambi quello che serve e premi "Salva modifica". L'ID non cambia.
 - **Inserimento offline**: ogni nuovo movimento viene prima salvato sul telefono e poi inviato al foglio. Se sei offline, resta in coda ("in attesa di invio") e parte appena torna la rete. Puoi modificarlo o eliminarlo prima dell'invio, e c'è il pulsante "Invia ora".
 - **Spese ricorrenti**: nel modulo, il campo "Ripetizione" crea una ricorrenza settimanale o mensile a partire dalla data scelta. Alla prima ricorrenza l'app crea nel tuo spreadsheet un foglio chiamato **Ricorrenti**.
+  - Scelta una ripetizione, compare il campo **Fine ricorrenza**: è l'ultimo giorno in cui la spesa può ripetersi. Se lo lasci vuoto la ricorrenza non ha fine. Dopo quella data non vengono più proposte scadenze e nell'elenco compare "conclusa il …".
+  - Se hai già un foglio Ricorrenti, l'app aggiunge da sola la colonna FINE (la 11ª). Le ricorrenze già create restano senza fine.
+  - Se una ricorrenza ha più scadenze arretrate, la scheda lo dice e compare "Conferma tutte".
   - Quando una scadenza arriva, compare in alto nella scheda Inserimenti con "Conferma" e "Salta". Conferma crea il movimento nel foglio Spese con la data della scadenza, senza scrivere niente da sola.
   - Dall'elenco "Spese ricorrenti" puoi mettere in pausa, riattivare o eliminare una ricorrenza. Per cambiarne l'importo, eliminala e creane una nuova.
   - Nelle ricorrenze mensili il giorno resta quello scelto: il 31 diventa 28 o 29 a febbraio, poi torna 31.

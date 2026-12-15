@@ -121,6 +121,7 @@ details.panel summary{font-weight:600;cursor:pointer;margin-bottom:10px}
 <label for="a-n">Note</label><input type="text" id="a-n">
 <label for="a-m">Metodo di pagamento</label><input type="text" id="a-m" list="dl-m">
 <div id="rep-w"><label for="a-r">Ripetizione</label><select id="a-r"><option value="">Nessuna (una volta sola)</option><option value="w">Ogni settimana</option><option value="m">Ogni mese</option></select></div>
+<div id="end-w" hidden><label for="a-e">Fine ricorrenza</label><input type="date" id="a-e"><p class="note">Ultimo giorno in cui la spesa può ripetersi. Lascia vuoto se non ha una fine.</p></div>
 <datalist id="dl-l"></datalist><datalist id="dl-m"></datalist>
 <button class="btn" type="submit" id="add">Aggiungi spesa</button>
 <button class="btn ghost" type="button" id="a-x" hidden>Annulla modifica</button>
@@ -303,9 +304,10 @@ function renderRecap(){
   c1=new Chart($('#c1'),{type:'bar',data:{labels:lab,datasets:[ds('Stipendio','sal',cols.sal,'e'),ds('Ritorno investimenti','ret',cols.ret,'e'),ds('Altro','oth',cols.oth,'e'),ds('Uscite','out',cols.out,'u')]},options:opt()});
   const cat={};rows0.forEach(r=>{if(kind(r)=='out')cat[r.l]=(cat[r.l]||0)-r.a});
   const cl=Object.keys(cat).filter(k=>cat[k]>0).sort((a,b)=>cat[b]-cat[a]);
+  $('#c2').parentElement.style.height=Math.max(290,cl.length*30+70)+'px';
   if(c2)c2.destroy();
   c2=new Chart($('#c2'),{type:'bar',data:{labels:cl,datasets:[{label:'Uscite',data:cl.map(k=>+cat[k].toFixed(2)),backgroundColor:cl.map(k=>!st.l||st.l==k?cols.out:cols.line)}]},
-    options:Object.assign(opt({indexAxis:'y',onClick:(e,els)=>{if(els.length){const k=cl[els[0].index];st.l=st.l==k?'':k;render()}}}),{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+EUR2.format(c.parsed.x)}}},scales:{x:{ticks:{color:cols.mute,callback:v=>priv?'':EUR.format(v)},grid:{color:cols.line}},y:{ticks:{color:cols.mute},grid:{display:false}}}})});
+    options:Object.assign(opt({indexAxis:'y',onClick:(e,els)=>{if(els.length){const k=cl[els[0].index];st.l=st.l==k?'':k;render()}}}),{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>' '+EUR2.format(c.parsed.x)}}},scales:{x:{ticks:{color:cols.mute,callback:v=>priv?'':EUR.format(v)},grid:{color:cols.line}},y:{ticks:{color:cols.mute,autoSkip:false,font:{size:12}},grid:{display:false}}}})});
 }
 function sheetTable(el,T,totals){
   if(!T||!T.head.length){el.innerHTML='';return}
@@ -470,8 +472,10 @@ function formUI(){
   const s=$('#a-t').value=='-1';
   $('#add').textContent=edit?'Salva modifica':(s?'Aggiungi spesa':'Aggiungi entrata');
   document.querySelector('aside h2').textContent=edit?'Modifica movimento':(s?'Nuova spesa':'Nuova entrata');
-  $('#a-x').hidden=!edit;$('#rep-w').hidden=!!edit;
+  $('#a-x').hidden=!edit;$('#rep-w').hidden=!!edit;repUI();
 }
+function repUI(){$('#end-w').hidden=!$('#a-r').value||!!edit}
+$('#a-r').onchange=repUI;
 function reveal(d){
   if(d>today&&!tv.fut){tv.fut=true;$('#tf').checked=true}
   if(d>today&&!st.fut){st.fut=true;$('#ff').checked=true}
@@ -527,7 +531,7 @@ $('#f').onsubmit=async e=>{
   const amt=+(+$('#a-t').value*a).toFixed(2),lab=$('#a-l').value.trim(),note=$('#a-n').value.trim(),met=$('#a-m').value.trim(),rep=$('#a-r').value;
   if(edit)return saveEdit({d,a:amt,l:lab,c,n:note,m:met});
   if(!CID||!SID){showSetup();return}
-  if(rep)return createRule({d,a:amt,l:lab,c,n:note,m:met,fr:rep=='w'?'settimanale':'mensile'});
+  if(rep)return createRule({d,a:amt,l:lab,c,n:note,m:met,fr:rep=='w'?'settimanale':'mensile',e:$('#a-e').value});
   queue.push({qid:Date.now(),d,a:amt,l:lab,c,n:note,m:met});saveQ();
   reveal(d);['#a-a','#a-c','#a-n'].forEach(s=>$(s).value='');
   fillLists();render();say(navigator.onLine?'Invio al foglio…':'Salvato sul telefono: sarà inviato quando torni online.');
@@ -646,12 +650,12 @@ function delta(c,p){
 bindPicker('pk-r',PR,()=>render());
 bindPicker('pk-t',PT,()=>{tv.shown=40;render()});
 /* ---- spese ricorrenti (foglio "Ricorrenti") ---- */
-const RHEAD=['ID','ATTIVA','FREQUENZA','PROSSIMA','IMPORTO','ETICHETTA','CAUSALE','NOTE','METODO','GIORNO'];
+const RHEAD=['ID','ATTIVA','FREQUENZA','PROSSIMA','IMPORTO','ETICHETTA','CAUSALE','NOTE','METODO','GIORNO','FINE'];
 async function loadRules(){
   let v;
-  try{v=await getV('Ricorrenti!A1:J300',true)}catch(e){if(e&&e.name=='http'&&e.status==400&&/parse range/i.test(e.message||''))return[];throw e}
+  try{v=await getV('Ricorrenti!A1:K300',true)}catch(e){if(e&&e.name=='http'&&e.status==400&&/parse range/i.test(e.message||''))return[];throw e}
   const t=x=>String(x==null?'':x).trim();
-  return v.slice(1).map((r,i)=>({rid:t(r[0]),on:t(r[1]).toUpperCase()!=='NO',fr:t(r[2]).toLowerCase(),next:typeof r[3]=='number'?iso2(r[3]):t(r[3]),a:+r[4]||0,l:t(r[5]),c:t(r[6]),n:t(r[7]),m:t(r[8]),dom:+r[9]||0,row:i+2})).filter(x=>x.rid&&x.next&&x.a);
+  return v.slice(1).map((r,i)=>({rid:t(r[0]),on:t(r[1]).toUpperCase()!=='NO',fr:t(r[2]).toLowerCase(),next:typeof r[3]=='number'?iso2(r[3]):t(r[3]),a:+r[4]||0,l:t(r[5]),c:t(r[6]),n:t(r[7]),m:t(r[8]),dom:+r[9]||0,end:typeof r[10]=='number'?iso2(r[10]):t(r[10]),row:i+2})).filter(x=>x.rid&&x.next&&x.a);
 }
 function advance(rule,iso){
   const y=+iso.slice(0,4),m=+iso.slice(5,7),d=+iso.slice(8,10);
@@ -659,13 +663,14 @@ function advance(rule,iso){
   const nm=new Date(Date.UTC(y,m,1)),ny=nm.getUTCFullYear(),no=nm.getUTCMonth(),last=new Date(Date.UTC(ny,no+1,0)).getUTCDate();
   return new Date(Date.UTC(ny,no,Math.min(rule.dom||d,last))).toISOString().slice(0,10);
 }
-const dueRules=()=>rules.filter(r=>r.on&&r.next<=today);
+function occ(r){let n=0,c=r.next;while(c<=today&&(!r.end||c<=r.end)&&n<60){n++;c=advance(r,c)}return n}
+const dueRules=()=>rules.filter(r=>r.on&&r.next<=today&&(!r.end||r.next<=r.end));
 function renderRec(){
   const due=dueRules(),card=(r,btns,sub)=>`<div class="al"><b>${esc(r.c)} <span class="${r.a<0?'neg':'pos'}">${EUR2.format(r.a)}</span></b><span class="note">${sub}</span><div class="row">${btns}</div></div>`;
   $('#rec-panel').hidden=!due.length;
-  $('#rec-due').innerHTML=due.map(r=>card(r,`<button class="mini" data-ra="ok" data-rid="${esc(r.rid)}">Conferma</button><button class="mini" data-ra="skip" data-rid="${esc(r.rid)}">Salta</button>`,esc(r.fr)+', scaduta il '+dmy(r.next)+(r.l?', '+esc(r.l):''))).join('')+(due.length>1?'<button class="btn ghost" data-ra="all">Conferma tutte</button>':'');
+  $('#rec-due').innerHTML=due.map(r=>card(r,`<button class="mini" data-ra="ok" data-rid="${esc(r.rid)}">Conferma</button><button class="mini" data-ra="skip" data-rid="${esc(r.rid)}">Salta</button>`,esc(r.fr)+', scaduta il '+dmy(r.next)+(occ(r)>1?', '+occ(r)+' scadenze da confermare':'')+(r.l?', '+esc(r.l):''))).join('')+(due.reduce((s,r)=>s+occ(r),0)>1?'<button class="btn ghost" data-ra="all">Conferma tutte</button>':'');
   $('#rec-det').hidden=!rules.length;$('#rec-n').textContent=rules.length;
-  $('#rec-rules').innerHTML=rules.map(r=>card(r,`<button class="mini" data-ra="tog" data-rid="${esc(r.rid)}">${r.on?'Metti in pausa':'Riattiva'}</button>`+(ruleDel==r.rid?`<button class="mini" data-ra="delyes" data-rid="${esc(r.rid)}">Conferma eliminazione</button><button class="mini" data-ra="delno">Annulla</button>`:`<button class="mini" data-ra="del" data-rid="${esc(r.rid)}">Elimina</button>`),esc(r.fr)+', prossima il '+dmy(r.next)+(r.on?'':', in pausa')+(r.l?', '+esc(r.l):''))).join('');
+  $('#rec-rules').innerHTML=rules.map(r=>card(r,`<button class="mini" data-ra="tog" data-rid="${esc(r.rid)}">${r.on?'Metti in pausa':'Riattiva'}</button>`+(ruleDel==r.rid?`<button class="mini" data-ra="delyes" data-rid="${esc(r.rid)}">Conferma eliminazione</button><button class="mini" data-ra="delno">Annulla</button>`:`<button class="mini" data-ra="del" data-rid="${esc(r.rid)}">Elimina</button>`),esc(r.fr)+(r.end&&r.next>r.end?', conclusa il '+dmy(r.end):', prossima il '+dmy(r.next)+(r.end?', fino al '+dmy(r.end):''))+(r.on?'':', in pausa')+(r.l?', '+esc(r.l):''))).join('');
 }
 async function ruleOk(r){const v=await getV(`Ricorrenti!A${r.row}`,true);if(!(v[0]&&String(v[0][0]).trim()==r.rid))throw{name:'http',status:409,message:'la ricorrenza è cambiata nel foglio: premi Aggiorna dal foglio'}}
 async function stepRule(r,create){
@@ -684,7 +689,7 @@ async function recClick(e){
   busy=true;
   try{
     if(a=='ok'||a=='skip'){await stepRule(r,a=='ok');say(a=='ok'?'Movimento ricorrente confermato.':'Scadenza saltata.')}
-    else if(a=='all'){let n=0;for(const x of dueRules()){let g=0;while(x.on&&x.next<=today&&g++<60){await stepRule(x,true);n++}}say(n+' movimenti ricorrenti confermati.')}
+    else if(a=='all'){let n=0;for(const x of dueRules()){let g=0;while(x.on&&x.next<=today&&(!x.end||x.next<=x.end)&&g++<60){await stepRule(x,true);n++}}say(n+' movimenti ricorrenti confermati.')}
     else if(a=='tog'){await ruleOk(r);await api('/values/'+encodeURIComponent(`Ricorrenti!B${r.row}`)+'?valueInputOption=RAW',{method:'PUT',body:JSON.stringify({values:[[r.on?'NO':'SI']]})});r.on=!r.on}
     else if(a=='delyes'){
       await ruleOk(r);const sid=await sheetIdOf('Ricorrenti');
@@ -696,19 +701,21 @@ async function recClick(e){
 }
 $('#rec-panel').onclick=recClick;$('#rec-det').onclick=recClick;
 async function createRule(v){
+  if(v.e&&v.e<v.d){say('La fine della ricorrenza non può essere prima della prima scadenza.');return}
   busy=true;$('#add').disabled=true;say('Creo la ricorrenza…');
   try{
     let exists=true;
     try{await getV('Ricorrenti!A1:A1',true)}catch(e){if(e&&e.name=='http'&&e.status==400)exists=false;else throw e}
     if(!exists){
       await api(':batchUpdate',{method:'POST',body:JSON.stringify({requests:[{addSheet:{properties:{title:'Ricorrenti'}}}]})});
-      await api('/values/'+encodeURIComponent('Ricorrenti!A1:J1')+'?valueInputOption=RAW',{method:'PUT',body:JSON.stringify({values:[RHEAD]})});
+      await api('/values/'+encodeURIComponent('Ricorrenti!A1:K1')+'?valueInputOption=RAW',{method:'PUT',body:JSON.stringify({values:[RHEAD]})});
       delete shIds['Ricorrenti'];
     }
-    await api('/values/'+encodeURIComponent('Ricorrenti!A:J')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:[['RIC-'+Date.now().toString(36),'SI',v.fr,ser(v.d),v.a,v.l,v.c,v.n,v.m,+v.d.slice(8,10)]]})});
+    await api('/values/'+encodeURIComponent('Ricorrenti!K1')+'?valueInputOption=RAW',{method:'PUT',body:JSON.stringify({values:[['FINE']]})});
+    await api('/values/'+encodeURIComponent('Ricorrenti!A:K')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:[['RIC-'+Date.now().toString(36),'SI',v.fr,ser(v.d),v.a,v.l,v.c,v.n,v.m,+v.d.slice(8,10),v.e?ser(v.e):'']]})});
     rules=await loadRules();saveCache();
-    ['#a-a','#a-c','#a-n'].forEach(s=>$(s).value='');$('#a-r').value='';
-    renderRec();say('Ricorrenza '+v.fr+' creata: prima scadenza il '+dmy(v.d)+(v.d<=today?', da confermare qui sotto.':'.'));
+    ['#a-a','#a-c','#a-n'].forEach(s=>$(s).value='');$('#a-r').value='';$('#a-e').value='';repUI();
+    renderRec();say('Ricorrenza '+v.fr+' creata: prima scadenza il '+dmy(v.d)+(v.e?', fine il '+dmy(v.e):'')+(v.d<=today?'. Da confermare qui sotto.':'.'));
   }catch(err){say(fail(err))}
   finally{busy=false;$('#add').disabled=false}
 }
