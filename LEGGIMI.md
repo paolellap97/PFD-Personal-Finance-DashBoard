@@ -43,7 +43,7 @@ Nei file non ci sono dati personali: l'ID client e il link del foglio li inseris
 ## Come si usa
 
 - Senza il passaggio "Restare collegati" qui sotto, l'accesso a Google dura circa un'ora e poi serve un tocco su "Accedi con Google".
-- L'interfaccia si apre anche senza rete, ma i dati vengono letti dal foglio, quindi serve la connessione.
+- L'interfaccia si apre anche senza rete e mostra l'ultima copia dei dati salvata sul telefono. Per aggiornare i dati dal foglio serve la connessione.
 - "Impostazioni" in alto permette di cambiare ID client o foglio.
 - Il tasto a forma di occhio in basso nasconde gli importi subito. Per mostrarli di nuovo prova lo sblocco del telefono (impronta o schermo). Se il telefono non lo permette, chiede un PIN che scegli tu.
 - I nuovi movimenti hanno ID `APP-AAAAMMGG-NNNNNN`, con la data del movimento e un progressivo che non ripete mai un ID già presente.
@@ -64,6 +64,29 @@ Cosa devi sapere:
 - Chi usa il tuo telefono sbloccato può aprire l'app e leggere il foglio. Il tasto a forma di occhio con PIN aiuta solo contro chi sbircia.
 - Il pulsante "Esci da Google" nelle Impostazioni cancella l'accesso dal telefono. Puoi anche revocarlo da <https://myaccount.google.com/permissions>.
 - Se non vuoi usare il segreto, l'app continua a funzionare come prima, con l'accesso di un'ora.
+
+## Funzioni aggiunte nell'ultima versione
+
+- **Modifica di un movimento**: nella lista, tocca la matita. Il movimento torna nel modulo, cambi quello che serve e premi "Salva modifica". L'ID non cambia.
+- **Inserimento offline**: ogni nuovo movimento viene prima salvato sul telefono e poi inviato al foglio. Se sei offline, resta in coda ("in attesa di invio") e parte appena torna la rete. Puoi modificarlo o eliminarlo prima dell'invio, e c'è il pulsante "Invia ora".
+- **Spese ricorrenti**: nel modulo, il campo "Ripetizione" crea una ricorrenza settimanale o mensile a partire dalla data scelta. Alla prima ricorrenza l'app crea nel tuo spreadsheet un foglio chiamato **Ricorrenti**.
+  - Quando una scadenza arriva, compare in alto nella scheda Inserimenti con "Conferma" e "Salta". Conferma crea il movimento nel foglio Spese con la data della scadenza, senza scrivere niente da sola.
+  - Dall'elenco "Spese ricorrenti" puoi mettere in pausa, riattivare o eliminare una ricorrenza. Per cambiarne l'importo, eliminala e creane una nuova.
+  - Nelle ricorrenze mensili il giorno resta quello scelto: il 31 diventa 28 o 29 a febbraio, poi torna 31.
+- **Filtri per periodo**: nel Recap e nella lista dei movimenti c'è un selettore di periodo.
+  - Scegli tra Mese, Mese specifico, Anno, Ultimi 30 giorni, Ultimi 90 giorni, Ultimi 12 mesi, Tutto e Intervallo personalizzato (con due date).
+  - Le frecce ‹ › spostano il periodo indietro o avanti: un mese, un anno o l'intera finestra scelta. Sotto il selettore leggi le date esatte.
+  - Nel Recap ogni voce (entrate, uscite, investimenti, restante) mostra la variazione in percentuale rispetto al periodo precedente. Se il periodo è ancora in corso, il confronto usa lo stesso numero di giorni: il mese in corso si confronta con l'inizio del mese scorso, non con tutto il mese. Per un mese o un anno già conclusi il confronto è con l'intero mese o anno precedente.
+  - La scelta viene ricordata sul telefono. Se aggiungi un movimento fuori dal periodo visualizzato, il filtro passa a "Tutto" per mostrartelo.
+  - Il filtro "Anno" e "Mese" separati del Recap sono stati sostituiti da questo selettore.
+- **Scheda Alert**: confronta ogni etichetta con la media dei 6 mesi precedenti, per il mese in corso e per il mese scorso.
+  - Segnala le etichette oltre il 30% sopra la media e almeno 30 euro in più, il totale delle uscite oltre il 20% e almeno 100 euro in più, e le singole spese oltre 50 euro e più di 3 volte il solito per quell'etichetta.
+  - "Vedi movimenti" mostra le spese coinvolte, "Ignora" spegne solo quell'avviso, "Silenzia" spegne l'etichetta per sempre. Dalla voce "Ignorati e silenziati" puoi riattivarli.
+  - Il numero rosso sulla scheda indica gli alert attivi.
+
+**Dati salvati sul telefono**: per funzionare offline l'app tiene sul telefono una copia dei movimenti, la coda da inviare, gli alert ignorati e il PIN. Il tasto a forma di occhio nasconde gli importi a schermo, ma non protegge questa copia. "Esci da Google" in Impostazioni cancella la copia dei dati, mentre la coda ancora da inviare resta finché non viene spedita.
+
+**Come aggiornare**: sostituisci su GitHub `index.html`, `sw.js` e `privacy.html`, poi apri l'app due volte. Non serve rifare nessuna configurazione.
 
 ## Sicurezza
 
